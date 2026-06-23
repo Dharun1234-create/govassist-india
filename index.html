@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GovAssist India - Know Your Benefits</title>
+  <meta name="description" content="Discover government schemes you are eligible for. Check document checklists and get direct links to official application portals in English and Tamil.">
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Navigation Bar -->
+  <header class="header">
+    <div class="nav-container">
+      <a href="#home" class="logo">
+        <span class="logo-icon"><i class="fa-solid fa-building-columns"></i></span>
+        <div class="logo-meta">
+          <span class="logo-text">Gov<span class="accent-text">Assist</span> <span class="flag-badge">India</span></span>
+          <span class="logo-tagline lang-trans" data-key="nav-tagline">Know Your Benefits</span>
+        </div>
+      </a>
+      
+      <!-- Desktop Navigation Links -->
+      <nav class="nav-menu" id="nav-menu">
+        <a href="#home" class="nav-link active lang-trans" data-key="nav-home">Home</a>
+        <a href="#dashboard" class="nav-link hidden auth-only lang-trans" data-key="nav-dashboard">Dashboard</a>
+        <a href="#favorites" class="nav-link hidden auth-only lang-trans" data-key="nav-favorites">Favorites</a>
+      </nav>
+
+      <!-- Action Area -->
+      <div class="nav-actions">
+        <!-- Language Selector -->
+        <button id="lang-toggle-btn" class="lang-btn" aria-label="Toggle Language">
+          <i class="fa-solid fa-language"></i>
+          <span id="lang-btn-text">தமிழ்</span>
+        </button>
+
+        <!-- Notification Bell (Auth Only) -->
+        <div class="notification-wrapper hidden auth-only" id="nav-notifications">
+          <button class="icon-btn" id="notif-trigger" aria-label="Notifications">
+            <i class="fa-solid fa-bell"></i>
+            <span class="badge badge-danger hidden" id="notif-badge">0</span>
+          </button>
+          <div class="notif-dropdown" id="notif-dropdown">
+            <div class="notif-header">
+              <span class="lang-trans" data-key="notif-title">Notifications</span>
+              <button class="text-btn btn-xs lang-trans" id="clear-notif-btn" data-key="notif-clear">Clear All</button>
+            </div>
+            <div class="notif-list" id="notif-list">
+              <div class="notif-empty lang-trans" data-key="notif-empty">No new notifications</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Guest Actions -->
+        <div id="guest-actions" class="guest-actions">
+          <a href="#login" class="btn btn-outline btn-sm lang-trans" data-key="btn-login">Log In</a>
+          <a href="#signup" class="btn btn-primary btn-sm lang-trans" data-key="btn-signup">Sign Up</a>
+        </div>
+        
+        <!-- Logged In User Profile -->
+        <div id="user-actions" class="user-actions hidden">
+          <div class="user-profile-menu">
+            <button class="user-menu-trigger" id="user-menu-trigger">
+              <img id="user-avatar" class="user-avatar" src="" alt="User profile">
+              <span id="user-display-name" class="user-display-name">Citizen</span>
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+            <div class="dropdown-menu" id="dropdown-menu">
+              <div class="dropdown-header">
+                <p id="dropdown-user-name" class="user-name">Guest User</p>
+                <p id="dropdown-user-email" class="user-email">guest@example.com</p>
+                <span class="profile-completed-badge" id="profile-status-badge">Profile Incomplete</span>
+              </div>
+              <hr class="dropdown-divider">
+              <a href="#profile-edit" class="dropdown-item"><i class="fa-solid fa-user-gear"></i> <span class="lang-trans" data-key="menu-profile">My Profile</span></a>
+              <a href="#dashboard" class="dropdown-item"><i class="fa-solid fa-grid-2"></i> <span class="lang-trans" data-key="menu-dashboard">My Schemes</span></a>
+              <hr class="dropdown-divider">
+              <button id="logout-btn" class="dropdown-item text-danger"><i class="fa-solid fa-arrow-right-from-bracket"></i> <span class="lang-trans" data-key="menu-logout">Log Out</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mobile Menu Toggle -->
+        <button class="mobile-menu-toggle" id="mobile-menu-toggle" aria-label="Toggle Menu">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main View Container -->
+  <main id="app-container">
+    
+    <!-- Email Verification Alert Banner (Auth Only) -->
+    <div id="verification-banner" class="verification-banner hidden">
+      <div class="container banner-content">
+        <p><i class="fa-solid fa-envelope-circle-check"></i> <span class="lang-trans" data-key="verify-email-banner">Please verify your email address to unlock custom scheme matching.</span></p>
+        <div class="banner-buttons">
+          <button id="resend-verification-btn" class="btn btn-outline-light btn-xs lang-trans" data-key="btn-resend-verification">Resend Verification Email</button>
+          <button id="check-verification-btn" class="btn btn-accent btn-xs lang-trans" data-key="btn-check-verification">I Have Verified</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW: Home (Landing) -->
+    <section id="home" class="view-section active">
+      <div class="hero-section">
+        <div class="hero-overlay"></div>
+        <div class="container hero-container">
+          <div class="hero-content">
+            <span class="hero-tag lang-trans" data-key="hero-tag">Official Citizens Benefits Portal</span>
+            <h1 class="lang-trans" data-key="hero-title">Empowering Citizens to <span class="accent-text">Know Your Benefits</span></h1>
+            <p class="lang-trans" data-key="hero-desc">Discover welfare schemes you qualify for across Education, Health, Farming, and Housing. View required checklists and get guided to the official application links.</p>
+            <div class="hero-buttons">
+              <a href="#signup" class="btn btn-accent btn-lg lang-trans" data-key="btn-start-now">Start Check Eligibility <i class="fa-solid fa-arrow-right"></i></a>
+              <a href="#login" class="btn btn-outline-light btn-lg lang-trans" data-key="btn-view-schemes">Log In to Dashboard</a>
+            </div>
+            <div class="hero-disclaimer">
+              <i class="fa-solid fa-shield-halved"></i>
+              <span class="lang-trans" data-key="hero-privacy-note">Privacy First: We do NOT collect Aadhaar numbers or copy sensitive personal documents.</span>
+            </div>
+          </div>
+          <div class="hero-visual">
+            <div class="visual-card">
+              <div class="visual-header">
+                <i class="fa-solid fa-circle-nodes"></i>
+                <span class="lang-trans" data-key="visual-matching">Instant Scheme Matcher</span>
+              </div>
+              <div class="visual-body">
+                <div class="profile-row-mock">
+                  <div class="mock-avatar">👩</div>
+                  <div class="mock-details">
+                    <strong>Priya Devi</strong>
+                    <span>Tamil Nadu • Student • BC Category</span>
+                  </div>
+                </div>
+                <div class="match-success">
+                  <i class="fa-solid fa-circle-check"></i>
+                  <span class="lang-trans" data-key="visual-matched-text">3 Eligible Schemes Found</span>
+                </div>
+                <div class="scheme-list-mock">
+                  <div class="mock-scheme-item">
+                    <span>Pudhumai Penn Scheme</span>
+                    <span class="mock-price">₹1,000/mo</span>
+                  </div>
+                  <div class="mock-scheme-item">
+                    <span>Post Matric Scholarship</span>
+                    <span class="mock-price">Tuition Free</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feature Grid -->
+      <section class="features-grid py-5">
+        <div class="container">
+          <div class="section-title text-center">
+            <h2 class="lang-trans" data-key="feature-header">How GovAssist India Helps You</h2>
+            <p class="lang-trans" data-key="feature-subheader">A secure, transparent interface designed to bridge the information gap.</p>
+          </div>
+          <div class="grid grid-3">
+            <div class="card feature-card">
+              <div class="icon-box"><i class="fa-solid fa-filter-circle-dollar"></i></div>
+              <h3 class="lang-trans" data-key="feat-title-1">Eligibility Engine</h3>
+              <p class="lang-trans" data-key="feat-desc-1">Fill out your community, education, age, state, and occupation. Instantly view matching schemes tailored to your exact demographic profile.</p>
+            </div>
+            <div class="card feature-card">
+              <div class="icon-box"><i class="fa-solid fa-clipboard-list"></i></div>
+              <h3 class="lang-trans" data-key="feat-title-2">No Document Uploads</h3>
+              <p class="lang-trans" data-key="feat-desc-2">We respect your data privacy. We provide checklist outlines of required documents (Aadhaar, income certificate) but NEVER ask you to upload them.</p>
+            </div>
+            <div class="card feature-card">
+              <div class="icon-box"><i class="fa-solid fa-arrow-up-right-from-square"></i></div>
+              <h3 class="lang-trans" data-key="feat-title-3">Direct Official Redirection</h3>
+              <p class="lang-trans" data-key="feat-desc-3">Say goodbye to middle-men scams. When you're ready to apply, we redirect you safely with clear links directly to official government (.gov.in) web portals.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Trust Banner -->
+      <section class="trust-banner text-center py-5 bg-blue-dark text-white">
+        <div class="container max-width-md">
+          <h2 class="lang-trans" data-key="trust-title">Security & Information Integrity</h2>
+          <p class="lang-trans" data-key="trust-desc">We compile policies directly from verified gazettes and official announcements. Our links point directly to departments like Ministry of Agriculture, Ministry of Social Justice, and Tamil Nadu e-Governance agency.</p>
+          <div class="disclaimer-inline mt-3">
+            <span class="badge badge-outline lang-trans" data-key="disclaimer-badge">Disclaimer</span>
+            <p class="lang-trans text-sm text-gray" data-key="global-disclaimer">Scheme details and eligibility may change. Please verify all information with the official government website before applying.</p>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- VIEW: Authentication (Login / Signup / Forgot Password) -->
+    <section id="login" class="view-section">
+      <div class="container py-5 d-flex justify-center">
+        <div class="auth-card card shadow-lg">
+          <div class="auth-tabs">
+            <button class="auth-tab-btn active lang-trans" id="tab-login-btn" data-key="tab-login">Login</button>
+            <button class="auth-tab-btn lang-trans" id="tab-signup-btn" data-key="tab-signup">Sign Up</button>
+          </div>
+          
+          <!-- Login Form Area -->
+          <div id="auth-login-box" class="auth-form-box">
+            <form id="login-form">
+              <div class="form-group">
+                <label for="login-email" class="lang-trans" data-key="field-email">Email Address</label>
+                <div class="input-icon-group">
+                  <i class="fa-solid fa-envelope"></i>
+                  <input type="email" id="login-email" class="form-control" placeholder="example@email.com" required autocomplete="username">
+                </div>
+              </div>
+              <div class="form-group">
+                <div class="d-flex justify-between">
+                  <label for="login-password" class="lang-trans" data-key="field-password">Password</label>
+                  <a href="#forgot-password" class="auth-link lang-trans" id="forgot-pass-trigger" data-key="link-forgot-pass">Forgot Password?</a>
+                </div>
+                <div class="input-icon-group">
+                  <i class="fa-solid fa-lock"></i>
+                  <input type="password" id="login-password" class="form-control" placeholder="••••••••" required autocomplete="current-password">
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block btn-lg"><i class="fa-solid fa-arrow-right-to-bracket"></i> <span class="lang-trans" data-key="btn-login-submit">Log In</span></button>
+            </form>
+          </div>
+
+          <!-- Signup Form Area -->
+          <div id="auth-signup-box" class="auth-form-box hidden">
+            <form id="signup-form">
+              <div class="form-group">
+                <label for="signup-name" class="lang-trans" data-key="field-name">Full Name</label>
+                <div class="input-icon-group">
+                  <i class="fa-solid fa-user"></i>
+                  <input type="text" id="signup-name" class="form-control" placeholder="Enter full name" required autocomplete="name">
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="signup-email" class="lang-trans" data-key="field-email">Email Address</label>
+                <div class="input-icon-group">
+                  <i class="fa-solid fa-envelope"></i>
+                  <input type="email" id="signup-email" class="form-control" placeholder="example@email.com" required autocomplete="username">
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="signup-password" class="lang-trans" data-key="field-password">Password</label>
+                <div class="input-icon-group">
+                  <i class="fa-solid fa-lock"></i>
+                  <input type="password" id="signup-password" class="form-control" placeholder="Minimum 6 characters" required autocomplete="new-password">
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="signup-confirm-password" class="lang-trans" data-key="field-confirm-password">Confirm Password</label>
+                <div class="input-icon-group">
+                  <i class="fa-solid fa-lock"></i>
+                  <input type="password" id="signup-confirm-password" class="form-control" placeholder="Confirm password" required autocomplete="new-password">
+                </div>
+              </div>
+              <button type="submit" class="btn btn-accent btn-block btn-lg"><i class="fa-solid fa-user-plus"></i> <span class="lang-trans" data-key="btn-signup-submit">Create Account</span></button>
+            </form>
+          </div>
+          
+          <div class="auth-footer text-center mt-4">
+            <p class="text-sm text-muted lang-trans" data-key="auth-privacy-warning">By signing up, you agree that this portal will not be used for document collection.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: Forgot Password -->
+    <section id="forgot-password" class="view-section">
+      <div class="container py-5 d-flex justify-center">
+        <div class="auth-card card shadow-lg">
+          <div class="card-header text-center pb-3">
+            <h2 class="lang-trans" data-key="forgot-title">Reset Password</h2>
+            <p class="lang-trans" data-key="forgot-subtitle">Enter your registered email address and we'll send you a password reset link.</p>
+          </div>
+          <div class="auth-body">
+            <form id="forgot-password-form">
+              <div class="form-group">
+                <label for="forgot-email" class="lang-trans" data-key="field-email">Email Address</label>
+                <div class="input-icon-group">
+                  <i class="fa-solid fa-envelope"></i>
+                  <input type="email" id="forgot-email" class="form-control" placeholder="example@email.com" required>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block btn-lg"><i class="fa-solid fa-paper-plane"></i> <span class="lang-trans" data-key="btn-reset-password">Send Reset Link</span></button>
+            </form>
+            <div class="text-center mt-4">
+              <a href="#login" class="auth-link lang-trans" data-key="link-back-login">Back to Login</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: Profile Complete / Edit Wizard -->
+    <section id="profile-edit" class="view-section">
+      <div class="container py-5">
+        <div class="max-width-md mx-auto">
+          <div class="card shadow-lg card-form">
+            <div class="card-header bg-blue-dark text-white d-flex justify-between align-center">
+              <div>
+                <h3 class="text-white"><i class="fa-solid fa-user-gear"></i> <span class="lang-trans" data-key="prof-title">Citizen Profile Setup</span></h3>
+                <p class="text-gray text-sm mb-0 lang-trans" data-key="prof-subtitle">Complete your profile details. Our engine uses this data to map your eligibility. We do not share this data with external services.</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <form id="profile-form">
+                
+                <div class="grid grid-2 gap-4">
+                  <!-- State selection -->
+                  <div class="form-group">
+                    <label for="prof-state" class="lang-trans" data-key="prof-state">State of Residence *</label>
+                    <select id="prof-state" class="form-control" required>
+                      <option value="" disabled selected>Select State</option>
+                      <option value="Tamil Nadu">Tamil Nadu</option>
+                      <option value="Andhra Pradesh">Andhra Pradesh</option>
+                      <option value="Karnataka">Karnataka</option>
+                      <option value="Kerala">Kerala</option>
+                      <option value="Maharashtra">Maharashtra</option>
+                      <option value="Delhi">Delhi</option>
+                      <option value="Uttar Pradesh">Uttar Pradesh</option>
+                      <option value="Other">Other State</option>
+                    </select>
+                  </div>
+                  
+                  <!-- Age -->
+                  <div class="form-group">
+                    <label for="prof-age" class="lang-trans" data-key="prof-age">Age (Years) *</label>
+                    <input type="number" id="prof-age" class="form-control" min="1" max="120" placeholder="e.g. 24" required>
+                  </div>
+                </div>
+
+                <div class="grid grid-2 gap-4">
+                  <!-- Gender -->
+                  <div class="form-group">
+                    <label for="prof-gender" class="lang-trans" data-key="prof-gender">Gender *</label>
+                    <select id="prof-gender" class="form-control" required>
+                      <option value="" disabled selected>Select Gender</option>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+
+                  <!-- Community -->
+                  <div class="form-group">
+                    <label for="prof-community" class="lang-trans" data-key="prof-community">Community Category *</label>
+                    <select id="prof-community" class="form-control" required>
+                      <option value="" disabled selected>Select Category</option>
+                      <option value="General">General / OC</option>
+                      <option value="OBC">OBC (Other Backward Class)</option>
+                      <option value="BC">BC (Backward Class)</option>
+                      <option value="MBC">MBC (Most Backward Class)</option>
+                      <option value="SC">SC (Scheduled Caste)</option>
+                      <option value="ST">ST (Scheduled Tribe)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grid grid-2 gap-4">
+                  <!-- Annual Income -->
+                  <div class="form-group">
+                    <label for="prof-income" class="lang-trans" data-key="prof-income">Annual Family Income (₹) *</label>
+                    <input type="number" id="prof-income" class="form-control" min="0" placeholder="e.g. 250000" required>
+                  </div>
+
+                  <!-- Education -->
+                  <div class="form-group">
+                    <label for="prof-education" class="lang-trans" data-key="prof-education">Highest Education *</label>
+                    <select id="prof-education" class="form-control" required>
+                      <option value="" disabled selected>Select Education</option>
+                      <option value="Below 10th">Below 10th Standard</option>
+                      <option value="10th Pass">10th Standard Pass</option>
+                      <option value="12th Pass">12th Standard Pass</option>
+                      <option value="Diploma">Diploma Course</option>
+                      <option value="Graduate">Undergraduate Degree</option>
+                      <option value="Post Graduate">Postgraduate & Above</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grid grid-2 gap-4">
+                  <!-- Occupation -->
+                  <div class="form-group">
+                    <label for="prof-occupation" class="lang-trans" data-key="prof-occupation">Current Occupation *</label>
+                    <select id="prof-occupation" class="form-control" required>
+                      <option value="" disabled selected>Select Occupation</option>
+                      <option value="Student">Student</option>
+                      <option value="Farmer">Farmer / Agriculture Worker</option>
+                      <option value="Self Employed">Self Employed / Merchant</option>
+                      <option value="Salaried">Salaried Employee</option>
+                      <option value="Unemployed">Unemployed</option>
+                      <option value="Retired">Retired / Senior Citizen</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Special Tags Checkboxes -->
+                <div class="form-group mt-3">
+                  <label class="d-block mb-2 font-weight-semibold lang-trans" data-key="prof-status-tags">Select Status/Tag Categories (Check all that apply):</label>
+                  <div class="grid grid-3 gap-2">
+                    <label class="tag-checkbox-card">
+                      <input type="checkbox" id="tag-student">
+                      <span><i class="fa-solid fa-graduation-cap"></i> Student</span>
+                    </label>
+                    <label class="tag-checkbox-card">
+                      <input type="checkbox" id="tag-farmer">
+                      <span><i class="fa-solid fa-wheat-awn"></i> Farmer</span>
+                    </label>
+                    <label class="tag-checkbox-card">
+                      <input type="checkbox" id="tag-women">
+                      <span><i class="fa-solid fa-venus"></i> Women Welfare</span>
+                    </label>
+                    <label class="tag-checkbox-card">
+                      <input type="checkbox" id="tag-senior">
+                      <span><i class="fa-solid fa-person-cane"></i> Senior Citizen</span>
+                    </label>
+                    <label class="tag-checkbox-card">
+                      <input type="checkbox" id="tag-disabled">
+                      <span><i class="fa-solid fa-wheelchair"></i> Differently Abled</span>
+                    </label>
+                  </div>
+                </div>
+
+                <hr class="form-divider">
+                <button type="submit" class="btn btn-primary btn-block btn-lg"><i class="fa-solid fa-floppy-disk"></i> <span class="lang-trans" data-key="btn-save-profile">Save Profile & View Eligible Schemes</span></button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: Dashboard (Eligible Schemes Finder) -->
+    <section id="dashboard" class="view-section">
+      <div class="container-fluid py-4 px-4">
+        
+        <!-- Welcome banner -->
+        <div class="dashboard-welcome mb-4 p-4 rounded-lg bg-blue-dark text-white d-flex justify-between align-center flex-wrap gap-3">
+          <div>
+            <h2 class="text-white mb-1"><span class="lang-trans" data-key="dash-welcome">Welcome,</span> <span id="dash-user-name-title">Citizen</span>!</h2>
+            <p class="mb-0 text-gray text-sm lang-trans" data-key="dash-subtitle">Below are the welfare policies matching your current profile.</p>
+          </div>
+          <div class="user-quick-profile-badge d-flex gap-3 align-center">
+            <div class="quick-profile-info text-right text-sm">
+              <div class="text-gray text-xs lang-trans" data-key="dash-matching-for">Matching Profile</div>
+              <strong id="quick-profile-desc">Tamil Nadu • Student • BC</strong>
+            </div>
+            <a href="#profile-edit" class="btn btn-accent btn-sm"><i class="fa-solid fa-user-pen"></i> <span class="lang-trans" data-key="btn-edit-profile-quick">Edit</span></a>
+          </div>
+        </div>
+
+        <div class="grid grid-12 gap-4">
+          
+          <!-- Filters Column (Left) -->
+          <div class="col-lg-3 col-md-12">
+            <div class="card shadow-sm search-filters-card">
+              <div class="card-header bg-light d-flex justify-between align-center">
+                <h4 class="mb-0"><i class="fa-solid fa-filter"></i> <span class="lang-trans" data-key="filter-title">Filters</span></h4>
+                <button id="reset-filters-btn" class="btn btn-outline btn-xs lang-trans" data-key="filter-reset">Reset</button>
+              </div>
+              <div class="card-body">
+                
+                <!-- Keyword Search -->
+                <div class="form-group mb-3">
+                  <label for="filter-search" class="lang-trans" data-key="filter-search">Search Schemes</label>
+                  <div class="search-input-group">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="filter-search" class="form-control" placeholder="Search by name, tags...">
+                  </div>
+                </div>
+
+                <!-- State -->
+                <div class="form-group mb-3">
+                  <label for="filter-state" class="lang-trans" data-key="filter-state">State</label>
+                  <select id="filter-state" class="form-control">
+                    <option value="All" class="lang-trans" data-key="filter-state-all">All States & Central</option>
+                    <option value="Tamil Nadu">Tamil Nadu</option>
+                    <option value="Central">Central Schemes Only</option>
+                    <option value="Other">Other States</option>
+                  </select>
+                </div>
+
+                <!-- Category -->
+                <div class="form-group mb-3">
+                  <label for="filter-category" class="lang-trans" data-key="filter-category">Category</label>
+                  <select id="filter-category" class="form-control">
+                    <option value="All" class="lang-trans" data-key="filter-cat-all">All Categories</option>
+                    <option value="Education Schemes" class="lang-trans" data-key="cat-edu">Education</option>
+                    <option value="Women Welfare Schemes" class="lang-trans" data-key="cat-women">Women Welfare</option>
+                    <option value="Farmer Schemes" class="lang-trans" data-key="cat-farmer">Farmers</option>
+                    <option value="Housing Schemes" class="lang-trans" data-key="cat-housing">Housing</option>
+                    <option value="Employment Schemes" class="lang-trans" data-key="cat-employ">Employment</option>
+                    <option value="Pension Schemes" class="lang-trans" data-key="cat-pension">Pension</option>
+                  </select>
+                </div>
+
+                <!-- Education -->
+                <div class="form-group mb-3">
+                  <label for="filter-education" class="lang-trans" data-key="filter-education">Education Qualification</label>
+                  <select id="filter-education" class="form-control">
+                    <option value="All" class="lang-trans" data-key="filter-edu-all">Any Qualification</option>
+                    <option value="Below 10th">Below 10th</option>
+                    <option value="10th Pass">10th Pass</option>
+                    <option value="12th Pass">12th Pass</option>
+                    <option value="Diploma">Diploma</option>
+                    <option value="Graduate">Graduate</option>
+                  </select>
+                </div>
+
+                <!-- Occupation -->
+                <div class="form-group mb-3">
+                  <label for="filter-occupation" class="lang-trans" data-key="filter-occupation">Occupation</label>
+                  <select id="filter-occupation" class="form-control">
+                    <option value="All" class="lang-trans" data-key="filter-occ-all">Any Occupation</option>
+                    <option value="Student">Student</option>
+                    <option value="Farmer">Farmer</option>
+                    <option value="Self Employed">Self Employed</option>
+                    <option value="Salaried">Salaried</option>
+                    <option value="Unemployed">Unemployed</option>
+                    <option value="Retired">Retired</option>
+                  </select>
+                </div>
+
+                <!-- Income Limit -->
+                <div class="form-group mb-2">
+                  <label class="d-flex justify-between">
+                    <span class="lang-trans" data-key="filter-income">Annual Income Limit</span>
+                    <span id="income-slider-val">₹5,00,000</span>
+                  </label>
+                  <input type="range" id="filter-income" min="50000" max="1000000" step="50000" value="500000" class="slider-range">
+                  <div class="d-flex justify-between text-xs text-muted mt-1">
+                    <span>₹50K</span>
+                    <span>₹10L+</span>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+          <!-- Main Dashboard Panel (Right) -->
+          <div class="col-lg-9 col-md-12">
+            
+            <!-- Tab switches -->
+            <div class="dashboard-tabs mb-4">
+              <button class="dash-tab-btn active" id="tab-eligible-schemes">
+                <i class="fa-solid fa-check-double"></i> <span class="lang-trans" data-key="tab-eligible">Eligible Schemes</span>
+                <span class="badge badge-accent" id="eligible-schemes-count">0</span>
+              </button>
+              <button class="dash-tab-btn" id="tab-all-schemes">
+                <i class="fa-solid fa-list-ul"></i> <span class="lang-trans" data-key="tab-all">All Available Schemes</span>
+              </button>
+              <button class="dash-tab-btn" id="tab-favorite-schemes">
+                <i class="fa-solid fa-star"></i> <span class="lang-trans" data-key="tab-favorites-dash">My Favorites</span>
+                <span class="badge badge-outline-dark" id="fav-schemes-count">0</span>
+              </button>
+            </div>
+
+            <!-- Documents Required Notice Checklist (Info block) -->
+            <div class="card mb-4 bg-light border-left-blue" id="doc-quick-checklist">
+              <div class="card-body p-3">
+                <h5 class="mb-2"><i class="fa-solid fa-file-invoice"></i> <span class="lang-trans" data-key="doc-quick-title">Document Checklist Reference</span></h5>
+                <p class="text-sm mb-2 lang-trans" data-key="doc-quick-desc">Ensure you have the following documents ready before applying on official channels. Do NOT upload these documents anywhere on our site.</p>
+                <div class="d-flex flex-wrap gap-3 mt-2">
+                  <span class="doc-badge"><i class="fa-solid fa-address-card"></i> Aadhaar Card</span>
+                  <span class="doc-badge"><i class="fa-solid fa-certificate"></i> Community Certificate</span>
+                  <span class="doc-badge"><i class="fa-solid fa-indian-rupee-sign"></i> Income Certificate</span>
+                  <span class="doc-badge"><i class="fa-solid fa-book"></i> Bank Passbook</span>
+                  <span class="doc-badge"><i class="fa-solid fa-image"></i> Passport Photo</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Schemes List Container -->
+            <div class="schemes-grid-container" id="schemes-list-container">
+              <!-- Dynamically populated cards will go here -->
+            </div>
+            
+            <!-- Empty state -->
+            <div id="schemes-empty-state" class="empty-state card text-center p-5 hidden">
+              <div class="icon-box-large bg-light mx-auto mb-3"><i class="fa-solid fa-folder-open text-muted"></i></div>
+              <h4 class="lang-trans" data-key="empty-schemes-title">No matching schemes found</h4>
+              <p class="text-muted lang-trans" data-key="empty-schemes-desc">Try relaxing your filters or updating your profile to match different criteria.</p>
+            </div>
+
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: Favorites Tab (Dedicated simple view mapping to hash route) -->
+    <section id="favorites" class="view-section">
+      <div class="container py-5">
+        <div class="section-header d-flex justify-between align-center mb-4">
+          <div>
+            <h2><i class="fa-solid fa-star text-accent"></i> <span class="lang-trans" data-key="fav-page-title">My Saved Favorites</span></h2>
+            <p class="text-muted lang-trans" data-key="fav-page-subtitle">Quick access to schemes you bookmarked for later.</p>
+          </div>
+          <a href="#dashboard" class="btn btn-outline btn-sm"><i class="fa-solid fa-arrow-left"></i> <span class="lang-trans" data-key="btn-back-dashboard">Back to Dashboard</span></a>
+        </div>
+        
+        <div class="schemes-grid-container" id="favorites-list-container">
+          <!-- Dynamically populated favorites -->
+        </div>
+
+        <div id="favorites-empty-state" class="empty-state card text-center p-5 hidden">
+          <div class="icon-box-large bg-light mx-auto mb-3"><i class="fa-solid fa-star text-muted"></i></div>
+          <h4 class="lang-trans" data-key="empty-fav-title">No favorite schemes bookmarked</h4>
+          <p class="text-muted lang-trans" data-key="empty-fav-desc">Click the star icon on any scheme card to save it here for fast retrieval.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FLOATING AI ASSISTANT WIDGET ("GovAssist AI") -->
+  <div class="ai-widget-wrapper" id="ai-widget-wrapper">
+    <!-- Chat Toggle Trigger -->
+    <button class="ai-widget-trigger shadow-lg" id="ai-widget-trigger" aria-label="Open GovAssist AI">
+      <div class="trigger-icon"><i class="fa-solid fa-robot"></i></div>
+      <div class="trigger-label lang-trans" data-key="ai-trigger-label">GovAssist AI</div>
+      <span class="pulse-indicator"></span>
+    </button>
+
+    <!-- Chat Window Card -->
+    <div class="ai-chat-window shadow-2xl" id="ai-chat-window">
+      <div class="chat-header">
+        <div class="chat-title-info">
+          <div class="bot-avatar"><i class="fa-solid fa-robot"></i></div>
+          <div>
+            <strong class="text-white">GovAssist AI</strong>
+            <p class="status-text lang-trans" data-key="ai-status">Active Citizen Guide</p>
+          </div>
+        </div>
+        <button class="icon-btn text-white" id="close-chat-btn" aria-label="Close Chat"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="chat-body" id="chat-messages-container">
+        <!-- Messages will go here -->
+        <div class="message message-bot">
+          <div class="message-content">
+            <p class="lang-trans" data-key="ai-welcome-msg">Hello! I am **GovAssist AI**, your citizens benefit assistant. I can guide you through schemes, check eligibility, list documents, and provide application guidelines.</p>
+            <p class="text-xs text-muted mt-2 lang-trans" data-key="ai-disclaimer-note">Disclaimer: Responses are guidance only. Verify facts on official sites.</p>
+          </div>
+        </div>
+        
+        <!-- Smart Prompt suggestions -->
+        <div class="prompt-suggestions" id="prompt-suggestions">
+          <button class="suggestion-chip" data-query="I completed diploma and belong to BC category. What schemes am I eligible for?">
+            🎓 Diploma & BC Schemes
+          </button>
+          <button class="suggestion-chip" data-query="What documents are required for PM Mudra Loan?">
+            💼 PM Mudra Loan Docs
+          </button>
+          <button class="suggestion-chip" data-query="How do I apply for PM Kisan?">
+            🌾 Apply PM Kisan
+          </button>
+        </div>
+      </div>
+
+      <form class="chat-footer" id="chat-input-form">
+        <input type="text" id="chat-input" placeholder="Type your query here..." class="form-control" autocomplete="off" required>
+        <button type="submit" class="btn btn-primary icon-btn-round" aria-label="Send Message"><i class="fa-solid fa-paper-plane"></i></button>
+      </form>
+    </div>
+  </div>
+
+  <!-- SCHEME DETAIL MODAL -->
+  <div class="modal-overlay" id="scheme-detail-modal">
+    <div class="modal-card shadow-2xl">
+      <div class="modal-header">
+        <span class="scheme-detail-cat badge badge-outline-dark" id="modal-scheme-cat">Education Schemes</span>
+        <h3 id="modal-scheme-title">Post Matric Scholarship for SC/ST/SCC Students</h3>
+        <button class="close-modal-btn" id="close-modal-btn" aria-label="Close Modal"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body">
+        
+        <!-- Scheme details grid -->
+        <div class="grid grid-2 gap-4 mb-4">
+          <!-- Left Col -->
+          <div>
+            <h5 class="detail-section-title"><i class="fa-solid fa-gift"></i> <span class="lang-trans" data-key="mod-benefits">Benefits</span></h5>
+            <p id="modal-scheme-benefits" class="detail-text">Compulsory non-refundable fees reimbursement and maintenance allowance ranging from ₹230 to ₹1200 per month.</p>
+            
+            <h5 class="detail-section-title mt-4"><i class="fa-solid fa-circle-info"></i> <span class="lang-trans" data-key="mod-eligibility">Eligibility Criteria</span></h5>
+            <p id="modal-scheme-eligibility" class="detail-text">SC / ST / SCC Students, pursuing post-matric courses (Diploma, Degree, Professional), Annual Family Income < ₹2,50,000.</p>
+          </div>
+          <!-- Right Col -->
+          <div>
+            <h5 class="detail-section-title"><i class="fa-solid fa-file-lines"></i> <span class="lang-trans" data-key="mod-docs">Required Documents</span></h5>
+            <ul id="modal-scheme-docs" class="doc-checklist-ul">
+              <li>Aadhaar Card</li>
+              <li>Community Certificate</li>
+              <li>Income Certificate</li>
+              <li>Bank Passbook</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- How to apply -->
+        <div class="how-to-apply-box mb-4">
+          <h5 class="detail-section-title"><i class="fa-solid fa-stairs"></i> <span class="lang-trans" data-key="mod-apply-steps">How To Apply</span></h5>
+          <ol id="modal-scheme-steps" class="apply-steps-ol">
+            <li>Register on the TN scholarship portal.</li>
+            <li>Submit details and print application form.</li>
+            <li>Submit form to college headmaster.</li>
+          </ol>
+        </div>
+
+        <div class="d-flex justify-between align-center flex-wrap gap-2 text-sm mt-3 pt-3 border-top">
+          <div>
+            <span class="text-muted lang-trans" data-key="mod-updated">Last Updated:</span>
+            <strong id="modal-scheme-updated">October 2025</strong>
+          </div>
+          <div class="modal-disclaimer-warning">
+            <i class="fa-solid fa-triangle-exclamation text-accent"></i>
+            <span class="lang-trans text-xs text-muted" data-key="mod-warning-text">Apply on official sites only. Do not submit files here.</span>
+          </div>
+        </div>
+
+      </div>
+      <div class="modal-footer d-flex justify-end gap-3">
+        <button class="btn btn-outline" id="modal-close-footer-btn"><span class="lang-trans" data-key="btn-close">Close</span></button>
+        <button class="btn btn-primary" id="modal-apply-btn"><span class="lang-trans" data-key="btn-apply-portal">Apply on Official Portal</span> <i class="fa-solid fa-arrow-up-right-from-square"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APPLICATION REDIRECTION / DISCLAIMER CONFIRMATION MODAL -->
+  <div class="modal-overlay" id="disclaimer-confirm-modal">
+    <div class="modal-card max-width-sm shadow-2xl">
+      <div class="modal-header bg-danger-gradient text-white py-3">
+        <h4 class="text-white mb-0"><i class="fa-solid fa-circle-exclamation text-white"></i> <span class="lang-trans" data-key="disc-mod-title">Official Portal Redirect</span></h4>
+      </div>
+      <div class="modal-body py-4 text-center">
+        <div class="disclaimer-icon-badge mb-3"><i class="fa-solid fa-shield-halved text-danger"></i></div>
+        <p class="lead-text font-weight-semibold lang-trans" data-key="disc-mod-header">Important Safety Disclaimer</p>
+        <p class="text-muted lang-trans" data-key="disc-mod-body">Scheme details and eligibility may change. Please verify all information with the official government website before applying.</p>
+        <p class="text-danger font-weight-bold text-sm lang-trans" data-key="disc-mod-warning">Do NOT upload your Aadhaar card or send sensitive documents to unauthorized third parties.</p>
+        <div class="redirect-url-preview mt-3 p-2 bg-light rounded text-xs text-muted" id="redirect-url-preview">
+          URL: https://scholarships.gov.in/
+        </div>
+      </div>
+      <div class="modal-footer d-flex justify-center gap-3">
+        <button class="btn btn-outline" id="disc-cancel-btn"><span class="lang-trans" data-key="btn-cancel">Cancel</span></button>
+        <button class="btn btn-danger" id="disc-proceed-btn"><span class="lang-trans" data-key="btn-proceed">Proceed to Official Site</span> <i class="fa-solid fa-arrow-up-right-from-square"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Alert Toast Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- JS Controllers -->
+  <script src="firebase-config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
